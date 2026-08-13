@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0D121B">
 <title>天球儀 — 太陽系と黄道十二宮</title>
+<meta name="description" content="惑星と月の位置をブラウザ内で計算し、実際の軌道と黄道十二宮の座標を並べて表示します。逆行・サイン移動・アスペクト・月相・日食月食、そして今後2週間の運勢まで。埋め込みデータは使っていません。">
+<link rel="canonical" href="https://fixedstarjp.github.io/orrery/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="天球儀">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:url" content="https://fixedstarjp.github.io/orrery/">
+<meta property="og:title" content="天球儀 — 太陽系と黄道十二宮">
+<meta property="og:description" content="惑星と月の位置をブラウザ内で計算し、実際の軌道と黄道十二宮の座標を並べて表示します。逆行・サイン移動・アスペクト・月相・日食月食、そして今後2週間の運勢まで。">
+<meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+JP:wght@400;600&display=swap" rel="stylesheet">
@@ -115,6 +125,45 @@ footer p{margin:0 0 12px}
 #evList{max-height:430px;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #spanNote{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin:10px 0 0;line-height:1.7}
 .loading{font-family:var(--mono);font-size:11px;color:var(--muted);padding:12px 0}
+
+/* ---- 運勢 ---- */
+.signgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.signgrid button{appearance:none;border:1px solid var(--rule);background:transparent;
+  color:var(--muted);font-family:var(--serif);font-size:11px;padding:7px 2px 6px;
+  border-radius:2px;cursor:pointer;line-height:1.35;transition:background .18s,color .18s}
+.signgrid button i{display:block;font-family:var(--mono);font-size:14px;font-style:normal;
+  color:var(--dim);margin-bottom:1px}
+.signgrid button[aria-pressed="true"]{background:var(--bg3);color:var(--flare);border-color:var(--brassd)}
+.signgrid button[aria-pressed="true"] i{color:var(--brass)}
+.signgrid button:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+
+.fsum{font-size:13px;line-height:1.9;margin:15px 0 0;color:var(--bone)}
+.fsum b{color:var(--flare);font-weight:600}
+.fsum .up{color:#8FBF8A}.fsum .dn{color:var(--rust)}
+
+.fdays{margin:15px 0 0}
+.fday{display:grid;grid-template-columns:52px 1fr 44px;gap:9px;align-items:center;
+  padding:9px 0;border-top:1px solid var(--hair);cursor:pointer}
+.fday:first-child{border-top:0}
+.fday.today{box-shadow:inset 2px 0 0 var(--brass);margin-left:-10px;padding-left:10px}
+.fday .fd{font-family:var(--mono);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.fday .fd em{font-style:normal;color:var(--dim);margin-left:3px}
+.fday .fv{font-family:var(--mono);font-size:11px;text-align:right;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:13px;background:linear-gradient(90deg,transparent 49.6%,var(--hair) 49.6%,var(--hair) 50.4%,transparent 50.4%)}
+.bar span{position:absolute;top:2px;height:9px;border-radius:1px;display:block}
+.bar b{position:absolute;top:0;height:13px;width:1px;background:var(--steel);opacity:.75}
+.fday.open{background:#131A26}
+.fdet{display:none;padding:2px 0 11px 0;font-family:var(--mono);font-size:10.5px;
+  color:var(--muted);line-height:1.85}
+.fday.open+.fdet{display:block}
+.fdet table{margin:5px 0 0}
+.fdet td{padding:3px 0;font-size:10.5px}
+.fdet td:first-child{font-family:var(--mono);font-size:10.5px}
+.fdet .pos{color:#8FBF8A}.fdet .neg{color:var(--rust)}
+.fnote{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin:14px 0 0;line-height:1.75}
+.fempty{font-size:12.5px;color:var(--muted);margin:14px 0 0;line-height:1.8}
+.tzwarn{font-family:var(--mono);font-size:10.5px;color:var(--rust);
+  padding:9px 18px;border-bottom:1px solid var(--rule);background:var(--bg2);display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -131,8 +180,10 @@ footer p{margin:0 0 12px}
   <div class="sunpos" id="sunpos"></div>
 </div>
 
+<p class="tzwarn" id="tzwarn"></p>
+
 <div class="stage" id="stage">
-  <canvas id="cv"></canvas>
+  <canvas id="cv" role="img" aria-label="太陽系の立体図。太陽を中心に惑星の軌道と現在位置、地球中心モードでは黄道十二宮の環を描きます。同じ位置の数値は下の表で読めます。"></canvas>
   <div class="hud" id="hud"></div>
   <div class="hint">ドラッグ＝回転<br>ピンチ＝拡大</div>
 </div>
@@ -173,6 +224,14 @@ footer p{margin:0 0 12px}
 </div>
 
 <div class="panel">
+  <p class="lab">これから2週間の運勢</p>
+  <div class="signgrid" id="signGrid" role="group" aria-label="太陽星座"></div>
+  <div id="fortuneBody">
+    <p class="fempty">星座を選ぶと、今日から14日分の指数を計算します。誕生日は使いません。</p>
+  </div>
+</div>
+
+<div class="panel">
   <p class="lab">対象期間</p>
   <div class="seg small" role="group" aria-label="期間">
     <button data-span="0" aria-pressed="true">4週</button>
@@ -199,6 +258,8 @@ footer p{margin:0 0 12px}
     <button class="chip" data-cat="aspect" aria-pressed="true">アスペクト</button>
     <button class="chip" data-cat="moon" aria-pressed="true">月相</button>
     <button class="chip" data-cat="eclipse" aria-pressed="true">食</button>
+    <button class="chip" data-cat="void" aria-pressed="true">ボイド</button>
+    <button class="chip" data-cat="shadow" aria-pressed="true">シャドウ</button>
     <button class="chip" id="fastChip" aria-pressed="true">月・水星・金星を含む</button>
   </div>
   <div id="evList"><div class="loading">計算中…</div></div>
@@ -244,7 +305,7 @@ function orbToEcl(o,E){
          (cw*sn+sw*cn*ci)*xp+(-sw*sn+cw*cn*ci)*yp,
          (sw*si)*xp+(cw*si)*yp];
 }
-var _hc={}, _hcN=0, _hcJD=-1, _hcSlot={};
+var _hcJD=-1, _hcSlot={};
 function helio(n,jd){
   if(jd===_hcJD){var c=_hcSlot[n];if(c)return c;}
   else{_hcJD=jd;_hcSlot={};}
@@ -477,11 +538,15 @@ function ringR(){return V*0.86;}
 var trailCache={key:'',pts:null};
 function trailPoints(){
   var span=TRAIL_SPANS[spanIdx][0];
-  var key=sel+'|'+span+'|'+jd.toFixed(3);
+  /* jdを量子化してキーにする。再生中は粗く刻んで再計算の回数を落とす
+     （1コマ進むごとに月なら60項の級数を全点ぶん引き直すことになるため）。
+     停止中は45分刻みなので、スライダー操作では実質そのままの精度。 */
+  var qz=span/(playing?150:900), anchor=Math.round(jd/qz)*qz;
+  var key=sel+'|'+span+'|'+anchor;
   if(trailCache.key===key)return trailCache.pts;
-  var N=190,out=[];
+  var N=132,out=[];
   for(var i=0;i<=N;i++){
-    var t=jd-span+span*i/N;
+    var t=anchor-span+span*i/N;
     out.push([glon(sel,t)*D2R, 0.58+0.32*i/N]);
   }
   trailCache={key:key,pts:out};
@@ -596,10 +661,17 @@ function draw(){
 
 /* ============ 表 ============ */
 function updateTable(){
-  var tb=document.getElementById('tbody'),h='';
-  for(var i=0;i<ROW.length;i++){
-    var b=ROW[i], g=geo(b.k,jd);
-    var d=((glon(b.k,jd+0.5)-glon(b.k,jd-0.5)+540)%360)-180;
+  var tb=document.getElementById('tbody'),h='',i;
+  /* helio/moonEclのキャッシュは1時刻ぶんしか持たないので、天体ごとに
+     jd-0.5→jd→jd+0.5 と行き来すると毎回キャッシュを捨てることになる。
+     時刻を外側にして、同じ時刻の全天体をまとめて引く。 */
+  var back={},cur={},fwd={};
+  for(i=0;i<ROW.length;i++)back[ROW[i].k]=glon(ROW[i].k,jd-0.5);
+  for(i=0;i<ROW.length;i++)cur[ROW[i].k]=geo(ROW[i].k,jd);
+  for(i=0;i<ROW.length;i++)fwd[ROW[i].k]=glon(ROW[i].k,jd+0.5);
+  for(i=0;i<ROW.length;i++){
+    var b=ROW[i], g=cur[b.k];
+    var d=((fwd[b.k]-back[b.k]+540)%360)-180;
     var R=d<0;
     h+='<tr data-k="'+b.k+'"'+(b.k===sel?' class="sel"':'')+'>'+
       '<td><span class="dot" style="background:'+b.c+'"></span>'+
@@ -612,19 +684,19 @@ function updateTable(){
   var rows=tb.querySelectorAll('tr');
   for(var j=0;j<rows.length;j++)rows[j].onclick=function(){
     sel=this.dataset.k;updateTable();draw();};
-  document.getElementById('sunpos').innerHTML='太陽 <b>'+signStr(glon('Sun',jd))+'</b>';
+  document.getElementById('sunpos').innerHTML='太陽 <b>'+signStr(cur.Sun.lon)+'</b>';
   document.getElementById('stamp').innerHTML=fmtStamp(jd)+'<small>JST</small>';
 }
 
 /* ============ 期間プリセット ============ */
 var SPANS=[
- {d:28,  label:'4週',  pStep:0.05,mStep:0.05,note:'全イベント。精度は最良。'},
- {d:91,  label:'3ヶ月',pStep:0.05,mStep:0.05,note:'全イベント。'},
- {d:365, label:'1年',  pStep:0.25,mStep:0.15,note:'月相は既定で非表示。'},
- {d:1826,label:'5年',  pStep:0.25,mStep:0.25,note:'月・水星・金星のアスペクトは既定で非表示。冥王星のサイン移動日は2〜4週の偏りを含みます。'}
+ {d:28,  label:'4週',  pStep:0.05,mStep:0.05,vc:true,note:'全イベント。精度は最良。'},
+ {d:91,  label:'3ヶ月',pStep:0.05,mStep:0.05,vc:true,note:'全イベント。'},
+ {d:365, label:'1年',  pStep:0.25,mStep:0.15,note:'月相は既定で非表示。ボイドタイムは刻みが粗くなるため計算しません。'},
+ {d:1826,label:'5年',  pStep:0.25,mStep:0.25,slow:true,note:'火星以遠のみを計算します（太陽・水星・金星を含めるとサイン移動だけで数百件になり、読めなくなるため）。ボイドタイムは計算しません。冥王星のサイン移動日は2〜4週の偏りを含みます。'}
 ];
 var spanSel=0, anchor='from', JD1, JD2, EVENTS=[], FAST_OK=true;
-var FILT={moon:true,ingress:true,aspect:true,station:true,eclipse:true};
+var FILT={moon:true,ingress:true,aspect:true,station:true,eclipse:true,void:true,shadow:true};
 var FASTB={Moon:1,Mercury:1,Venus:1};
 function jstMidnightJD(j){
   var t=new Date((j-2440587.5)*864e5+9*3600000);
@@ -639,7 +711,12 @@ function applySpan(i){
   JD2=JD1+d;
   jd=Math.min(JD2,Math.max(JD1,NOW0));
   FILT.moon=(d<=91);
+  FILT.void=!!SPANS[i].vc;
   FAST_OK=(d<=365);
+  /* 5年では月・水星・金星をそもそも計算しないので、切り替えても何も起きない */
+  var fc=document.getElementById('fastChip');
+  fc.disabled=!!SPANS[i].slow;
+  fc.style.opacity=SPANS[i].slow?'.35':'';
   var f=function(j){var t=jstParts(j);return t.Y+'.'+p2(t.M)+'.'+p2(t.D);};
   document.getElementById('range').textContent=f(JD1)+' 〜 '+f(JD2)+'（日本時間）';
   syncTime(); updateTable(); draw();
@@ -655,12 +732,32 @@ function refine(f,a,b){
   return(a+b)/2;
 }
 function wrap180(x){return((x%360)+540)%360-180;}
+/* from→to を step 刻みで走査し、最初の符号反転を refine で詰める。見つからなければ null */
+function scanCross(f,from,to,step){
+  var n=Math.max(1,Math.ceil(Math.abs(to-from)/step)), s=(to-from)/n, pv=f(from);
+  for(var i=1;i<=n;i++){
+    var x=from+s*i, c=f(x);
+    if(pv*c<=0&&pv!==0)return refine(f,x-s,x);
+    pv=c;
+  }
+  return null;
+}
+function fmtDur(h){
+  var H=Math.floor(h), M=Math.round((h-H)*60);
+  if(M===60){H++;M=0;}
+  return (H?H+'時間':'')+(M||!H?M+'分':'');
+}
 
 function computeEventsAsync(done,progress){
   var S=SPANS[spanSel];
-  var B=S.slow?['Jupiter','Saturn','Uranus','Neptune','Pluto']
+  var B=S.slow?['Mars','Jupiter','Saturn','Uranus','Neptune','Pluto']
               :['Sun','Mercury','Venus','Mars','Jupiter','Saturn','Uranus','Neptune','Pluto'];
-  var ANG=[[0,'合'],[60,'セクスタイル'],[90,'スクエア'],[120,'トライン'],[180,'オポジション']];
+  /* 負の角度も並べる。wrap180(A-B-60) は離角が +60 のときしかゼロにならないので、
+     これが無いとセクスタイル・スクエア・トラインを半分しか拾えない
+     （例：太陽と土星の離角は1年で0→360°を一周し、60/90/120 と 300/270/240 の
+     両方を通るが、後者が検出されなかった）。 */
+  var ANG=[[0,'合'],[60,'セクスタイル'],[90,'スクエア'],[120,'トライン'],[180,'オポジション'],
+           [-60,'セクスタイル'],[-90,'スクエア'],[-120,'トライン']];
   var ev=[],tab={},N=Math.round((JD2-JD1)/S.pStep);
   var tasks=[],i,j,k;
 
@@ -732,6 +829,104 @@ function computeEventsAsync(done,progress){
                 detail:signStr(glon(a1,r)),fast:!!(FASTB[a1]||FASTB[a2])});})(ang);
           }}}});})(B[i],B[j]);
 
+  /* ---- ボイドタイム ----
+     月が今いるサインを出るまでの間に、主要天体と一度もメジャーアスペクトを
+     作らない区間。開始＝そのサインで最後に成立したアスペクト、終了＝サイン移動。
+     相手は伝統的な7天体から月を除いた6つ（太陽・水星・金星・火星・木星・土星）。
+     刻みが 0.05 日のプリセットでのみ計算する。 */
+  if(S.vc){
+    var VB=['Sun','Mercury','Venus','Mars','Jupiter','Saturn'];
+    var vst=S.mStep, vNM=Math.round((JD2-JD1)/vst);
+    var vMoon=null, vHits=[];
+    var VANG=[0,60,90,120,180,-60,-90,-120];
+
+    tasks.push(function(){
+      vMoon=new Float64Array(vNM+1);
+      for(var m=0;m<=vNM;m++)vMoon[m]=glon('Moon',JD1+m*vst);
+    });
+    VB.forEach(function(k2){tasks.push(function(){
+      var a=new Float64Array(vNM+1);
+      for(var m=0;m<=vNM;m++)a[m]=glon(k2,JD1+m*vst);
+      for(var z=0;z<VANG.length;z++){
+        var ang=VANG[z];
+        for(m=0;m<vNM;m++){
+          var u=wrap180(vMoon[m]-a[m]-ang), v=wrap180(vMoon[m+1]-a[m+1]-ang);
+          if(u*v<0&&Math.abs(u)<20){
+            (function(g,lo,hi){
+              var f=function(x){return wrap180(glon('Moon',x)-glon(k2,x)-g);};
+              vHits.push(refine(f,lo,hi));
+            })(ang,JD1+m*vst,JD1+(m+1)*vst);
+          }
+        }
+      }
+    });});
+
+    tasks.push(function(){
+      vHits.sort(function(a,b){return a-b;});
+      var ing=[],pr=Math.floor(vMoon[0]/30),m;
+      for(m=1;m<=vNM;m++){
+        var sg=Math.floor(vMoon[m]/30);
+        if(sg!==pr){
+          /* 月は逆行しないので、境界は常に入る側のサインの始点 */
+          (function(ns,lo,hi){
+            var f=function(x){return wrap180(glon('Moon',x)-30*ns);};
+            ing.push({t:refine(f,lo,hi),sign:ns});
+          })(sg,JD1+(m-1)*vst,JD1+m*vst);
+          pr=sg;
+        }
+      }
+      for(var z=0;z<ing.length;z++){
+        /* 期間の左端より前は見えていないので、最初のサイン移動は飛ばす */
+        var prev=(z>0)?ing[z-1].t:JD1;
+        var te=ing[z].t, ts=null;
+        for(var y=vHits.length-1;y>=0;y--){if(vHits[y]<te){ts=vHits[y];break;}}
+        if(ts===null||ts<=prev)continue;
+        var dur=(te-ts)*24;
+        if(dur<0.05)continue;
+        /* 見出しの「ボイド」はタグ側に出るので、ここではサインだけ。
+           開始時刻も左の時刻欄に出るので、右には終了と長さだけを書く。 */
+        var sameDay=jstParts(ts).D===jstParts(te).D;
+        ev.push({jd:ts,cat:'void',endjd:te,fast:true,
+          label:SIGNS[(ing[z].sign+11)%12][0]+'座の月',
+          detail:'→'+(sameDay?fmtJST(te).slice(-5):fmtJST(te))+'　'+fmtDur(dur)});
+      }
+    });
+  }
+
+  /* ---- 逆行のシャドウ期間 ----
+     逆行で戻る range を、その前後に順行で通過する期間。
+     期間の端で切れないよう、走査は前後に余裕を取ってから窓内のものだけ残す。
+     慣習的に言及されるのは水星・金星・火星なので、その3つに限る。 */
+  var RETRO={Mercury:24,Venus:43,Mars:73};
+  ['Mercury','Venus','Mars'].forEach(function(k2){
+    if(B.indexOf(k2)<0)return;
+    tasks.push(function(){
+      var pad=RETRO[k2]*2.4, dt=0.5;
+      var vf=function(x){return wrap180(glon(k2,x+0.5)-glon(k2,x-0.5));};
+      var sts=[],t0=JD1-pad,t1=JD2+pad,pv=vf(t0),t;
+      for(t=t0+dt;t<=t1;t+=dt){
+        var c=vf(t);
+        if(pv*c<0)sts.push({t:refine(vf,t-dt,t),retro:c<0});
+        pv=c;
+      }
+      for(var z=0;z<sts.length-1;z++){
+        if(!sts[z].retro||sts[z+1].retro)continue;
+        var tr=sts[z].t, td=sts[z+1].t;
+        var Lr=glon(k2,tr), Ld=glon(k2,td);
+        var pre=scanCross(function(x){return wrap180(glon(k2,x)-Ld);},tr,tr-pad,1);
+        var post=scanCross(function(x){return wrap180(glon(k2,x)-Lr);},td,td+pad,1);
+        if(pre!==null&&pre>=JD1&&pre<=JD2)
+          ev.push({jd:pre,cat:'shadow',fast:!!FASTB[k2],
+            label:JAN[k2]+' シャドウ入り',
+            detail:signStr(Ld)+'（後に逆行で戻る地点）'});
+        if(post!==null&&post>=JD1&&post<=JD2)
+          ev.push({jd:post,cat:'shadow',fast:!!FASTB[k2],
+            label:JAN[k2]+' シャドウ抜け',
+            detail:signStr(Lr)+'（逆行を始めた地点）'});
+      }
+    });
+  });
+
   tasks.push(function(){ev.sort(function(a,b){return a.jd-b.jd;});});
 
   var idx=0;
@@ -745,7 +940,8 @@ function computeEventsAsync(done,progress){
   setTimeout(step,0);
 }
 
-var CAT={moon:'月相',ingress:'サイン',aspect:'アスペクト',station:'留',eclipse:'食'};
+var CAT={moon:'月相',ingress:'サイン',aspect:'アスペクト',station:'留',eclipse:'食',
+  void:'ボイド',shadow:'シャドウ'};
 function renderEvents(){
   var now=jdNow(),nextDone=false,h='',shown=0,hidden=0;
   for(var i=0;i<EVENTS.length;i++){
@@ -753,7 +949,7 @@ function renderEvents(){
     if(!FILT[e.cat]){hidden++;continue;}
     if(!FAST_OK&&e.fast&&e.cat!=='eclipse'){hidden++;continue;}
     shown++;
-    var past=e.jd<now,cls='ev';
+    var past=(e.endjd||e.jd)<now,cls='ev';
     if(past)cls+=' past';
     if(e.cat==='eclipse')cls+=' eclipse';
     if(!past&&!nextDone){cls+=' next';nextDone=true;}
@@ -788,6 +984,7 @@ function setMode(m){
   document.getElementById('mHelio').setAttribute('aria-pressed',String(m==='helio'));
   document.getElementById('mGeo').setAttribute('aria-pressed',String(m==='geo'));
   if(m==='geo'&&V<1.5){V=2.0;syncZoom();}
+  kick();
 }
 document.getElementById('mHelio').onclick=function(){setMode('helio');};
 document.getElementById('mGeo').onclick=function(){setMode('geo');};
@@ -807,7 +1004,11 @@ timeEl.oninput=function(){
 document.getElementById('nowBtn').onclick=function(){
   jd=Math.min(JD2,Math.max(JD1,jdNow()));syncTime();updateTable();draw();};
 var playBtn=document.getElementById('play');
-playBtn.onclick=function(){playing=!playing;playBtn.textContent=playing?'❚❚':'▶';};
+playBtn.onclick=function(){
+  playing=!playing;
+  playBtn.textContent=playing?'❚❚':'▶';
+  playBtn.setAttribute('aria-label',playing?'一時停止':'再生');
+  kick();};
 var spanBtn=document.getElementById('spanBtn');
 spanBtn.onclick=function(){
   spanIdx=(spanIdx+1)%TRAIL_SPANS.length;
@@ -863,12 +1064,17 @@ stage.addEventListener('touchmove',function(e){
 stage.addEventListener('touchend',function(){pinch=null;});
 
 /* ============ ループ ============ */
-var last=performance.now(), tblAcc=0;
+var last=performance.now(), tblAcc=0, rafId=null;
+/* 動きがあるときだけフレームを回す。開いたまま放置しても電池を食わないように、
+   再生も視点の遷移も終わったら rAF を止め、必要になったら kick() で入れ直す。 */
+function kick(){
+  if(rafId===null){last=performance.now();rafId=requestAnimationFrame(loop);}
+}
 function loop(t){
   var dt=Math.min(0.05,(t-last)/1000);last=t;
-  var want=(mode==='geo')?1:0;
+  var want=(mode==='geo')?1:0, moving=false;
   if(Math.abs(geoMix-want)>0.003){
-    geoMix+=(want-geoMix)*Math.min(1,dt*4.5);draw();
+    geoMix+=(want-geoMix)*Math.min(1,dt*4.5);draw();moving=true;
   }else if(geoMix!==want){geoMix=want;draw();}
   if(playing){
     jd+=dt*1.9;
@@ -876,15 +1082,271 @@ function loop(t){
     syncTime();draw();
     tblAcc+=dt;
     if(tblAcc>0.18){tblAcc=0;updateTable();}
+    moving=true;
   }
-  requestAnimationFrame(loop);
+  rafId=moving?requestAnimationFrame(loop):null;
+}
+
+/* ============ 運勢（今後14日） ============
+   太陽星座だけを手がかりに、トランジット中の天体があなたのサインに対して
+   作る角度を数値化する。天体の位置は実測（このページ内の計算）だが、
+   重みと符号は占星術で慣習的に使われている値を機械的に当てはめたもの。
+   根拠は日ごとに全部開示する。 */
+var FDAYN=14;
+var FB=[
+ {k:'Sun',    w:1.00,orb:7,tone: 0.3},
+ {k:'Moon',   w:0.60,orb:7,tone: 0.2},
+ {k:'Mercury',w:0.50,orb:6,tone: 0.2},
+ {k:'Venus',  w:0.80,orb:6,tone: 1.0},
+ {k:'Mars',   w:0.80,orb:6,tone:-0.5},
+ {k:'Jupiter',w:1.20,orb:6,tone: 1.0},
+ {k:'Saturn', w:1.10,orb:6,tone:-0.7},
+ {k:'Uranus', w:0.45,orb:4,tone:-0.2},
+ {k:'Neptune',w:0.40,orb:4,tone:-0.1},
+ {k:'Pluto',  w:0.40,orb:4,tone:-0.3}];
+/* [角度, 名前, 符号]。合だけは相手の天体しだいなので tone を使う */
+var FASP=[[0,'合',0],[60,'セクスタイル',0.8],[90,'スクエア',-1.0],
+          [120,'トライン',1.0],[180,'オポジション',-0.8]];
+var FSLOW={Jupiter:1,Saturn:1,Uranus:1,Neptune:1,Pluto:1};
+var WD=['日','月','火','水','木','金','土'];
+var FSIGN=null, FDAYS=null, FOPEN=-1;
+
+function dowOf(j){return new Date((j-2440587.5)*864e5+9*3600000).getUTCDay();}
+/* 寄与の合計を±100に収める。tanhなので端は詰まるが、真ん中は素直に効く */
+function FIDX(raw){return Math.round(100*Math.tanh(raw/2.5));}
+
+/* 天体の黄経と基準点の角度差を、最も近いアスペクトの寄与に変換する。
+   オーブの縁でゼロ、正確な角度で最大になるよう cos で減衰させる。 */
+function fContrib(lon,base,b){
+  var ad=Math.abs(wrap180(lon-base)),best=null;
+  for(var i=0;i<FASP.length;i++){
+    var a=FASP[i], dd=Math.abs(ad-a[0]);
+    if(dd>b.orb)continue;
+    var c=b.w*((a[0]===0)?b.tone:a[2])*Math.cos(Math.PI/2*dd/b.orb);
+    if(!best||Math.abs(c)>Math.abs(best.c))best={asp:a[1],delta:dd,c:c};
+  }
+  return best;
+}
+
+/* 14日間の目印になる出来事。対象期間の設定とは独立にここで計算する */
+function fortuneEvents(a,b){
+  var out=[],t,i,st=0.25;
+  var pv=wrap180(glon('Moon',a)-glon('Sun',a));
+  for(t=a+st;t<=b;t+=st){
+    var c=wrap180(glon('Moon',t)-glon('Sun',t));
+    for(i=0;i<2;i++){
+      var ang=i?180:0, nm=i?'満月':'新月';
+      if(wrap180(pv-ang)*wrap180(c-ang)<0&&Math.abs(wrap180(pv-ang))<20){
+        (function(g,n,lo,hi){
+          var f=function(x){return wrap180(glon('Moon',x)-glon('Sun',x)-g);};
+          out.push({jd:refine(f,lo,hi),txt:n});
+        })(ang,nm,t-st,t);
+      }
+    }
+    pv=c;
+  }
+  ['Mercury','Venus','Mars','Jupiter','Saturn'].forEach(function(k){
+    var vf=function(x){return wrap180(glon(k,x+0.5)-glon(k,x-0.5));},p=vf(a);
+    for(var t2=a+0.5;t2<=b;t2+=0.5){
+      var c2=vf(t2);
+      if(p*c2<0)out.push({jd:refine(vf,t2-0.5,t2),
+        txt:JAN[k]+(c2<0?'が逆行を始めます':'が順行に戻ります')});
+      p=c2;
+    }});
+  var s0=Math.floor(glon('Sun',a)/30);
+  for(t=a+1;t<=b;t+=1){
+    var s1=Math.floor(glon('Sun',t)/30);
+    if(s1!==s0){
+      out.push({jd:refine(function(x){return wrap180(glon('Sun',x)-30*s1);},t-1,t),
+        txt:'太陽が'+SIGNS[s1][0]+'座に入ります'});
+      s0=s1;
+    }
+  }
+  out.sort(function(x,y){return x.jd-y.jd;});
+  return out;
+}
+
+function buildFortune(){
+  if(FSIGN===null){FDAYS=null;return;}
+  var base=FSIGN*30+15, d0=jstMidnightJD(jdNow()), days=[],i,j;
+  var slowSum=0;
+  for(i=0;i<FDAYN;i++){
+    var noon=d0+i+0.5, rows=[], raw=0, slow=0;
+    for(j=0;j<FB.length;j++){
+      var b=FB[j], c;
+      if(b.k==='Moon'){
+        /* 月は1日で13°進むので、その日の4点を平均する */
+        var acc=0,dsum=0,cnt=0,rep=null;
+        for(var s=0;s<4;s++){
+          var r=fContrib(glon('Moon',d0+i+0.125+s/4),base,b);
+          if(r){acc+=r.c;dsum+=r.delta;cnt++;
+            if(!rep||Math.abs(r.c)>Math.abs(rep.c))rep=r;}
+        }
+        c=rep?{asp:rep.asp,delta:dsum/cnt,c:acc/4}:null;
+      }else c=fContrib(glon(b.k,noon),base,b);
+      if(c){
+        raw+=c.c;
+        if(FSLOW[b.k])slow+=c.c;
+        if(Math.abs(c.c)>0.02)rows.push({k:b.k,asp:c.asp,delta:c.delta,c:c.c,slow:!!FSLOW[b.k]});
+      }
+    }
+    rows.sort(function(x,y){return Math.abs(y.c)-Math.abs(x.c);});
+    slowSum+=slow;
+    days.push({jd:d0+i,idx:FIDX(raw),raw:raw,slow:slow,rows:rows,
+      moonSign:Math.floor(glon('Moon',noon)/30)});
+  }
+  /* 基調＝木星以遠のぶん。2週間ではほとんど動かないので、日々の増減は
+     この線からの振れとして読めるようにする。 */
+  FDAYS={base:base,list:days,baseIdx:FIDX(slowSum/FDAYN),
+    ev:fortuneEvents(d0,d0+FDAYN)};
+}
+
+function fDetail(D){
+  var h='',i;
+  h+='<div>月は'+SIGNS[D.moonSign][0]+'座　基準＝'+SIGNS[FSIGN][0]+'座15.00°</div>';
+  if(!D.rows.length)return h+'<div>オーブに入っている天体はありません（指数0）。</div>';
+  h+='<table>';
+  for(i=0;i<D.rows.length;i++){
+    var r=D.rows[i],b=null,j;
+    for(j=0;j<ROW.length;j++)if(ROW[j].k===r.k)b=ROW[j];
+    h+='<tr><td>'+(b?b.gl+' '+b.ja:r.k)+(r.slow?' <span class="tag">基調</span>':'')+'</td>'+
+       '<td>'+r.asp+'</td><td>差'+r.delta.toFixed(1)+'°</td>'+
+       '<td class="'+(r.c>=0?'pos':'neg')+'">'+(r.c>=0?'+':'')+r.c.toFixed(2)+'</td></tr>';
+  }
+  h+='</table><div style="margin-top:6px"><button class="mini" data-goto="'+
+     D.jd.toFixed(5)+'">この日の空を見る</button></div>';
+  return h;
+}
+
+function renderFortune(){
+  var host=document.getElementById('fortuneBody');
+  if(!FDAYS){
+    host.innerHTML='<p class="fempty">星座を選ぶと、今日から14日分の指数を計算します。誕生日は使いません。</p>';
+    return;
+  }
+  var L=FDAYS.list,i,j,sum=0,hi=L[0],lo=L[0];
+  for(i=0;i<L.length;i++){
+    sum+=L[i].idx;
+    if(L[i].idx>hi.idx)hi=L[i];
+    if(L[i].idx<lo.idx)lo=L[i];
+  }
+  var avg=Math.round(sum/L.length);
+  var tone=avg>=30?'はっきり追い風':avg>=10?'ゆるやかに追い風':
+           avg>-10?'ほぼ平ら':avg>-30?'ゆるやかに向かい風':'はっきり向かい風';
+  var md=function(j2){var t=jstParts(j2);return t.M+'/'+p2(t.D);};
+
+  /* 期間を通して効いている遅い天体を拾う */
+  var cnt={};
+  for(i=0;i<L.length;i++)for(j=0;j<L[i].rows.length;j++){
+    var r=L[i].rows[j];
+    if(FSLOW[r.k]&&Math.abs(r.c)>0.15){
+      if(!cnt[r.k])cnt[r.k]={n:0,asp:r.asp,c:0};
+      cnt[r.k].n++;cnt[r.k].c+=r.c;
+    }
+  }
+  var up=[],dn=[];
+  for(var k in cnt)if(cnt[k].n>=10)
+    (cnt[k].c>0?up:dn).push(JAN[k]+'の'+cnt[k].asp);
+
+  var h='<p class="fsum">'+md(L[0].jd)+'〜'+md(L[L.length-1].jd)+
+    ' の指数は平均 <b>'+(avg>0?'+':'')+avg+'</b>、'+tone+'です。';
+  h+='うち <b>'+(FDAYS.baseIdx>0?'+':'')+FDAYS.baseIdx+'</b> は'+
+     (up.length||dn.length
+       ? (up.length?up.join('と'):'')+(up.length&&dn.length?'、':'')+(dn.length?dn.join('と'):'')+'による基調で、2週間ほとんど動きません'
+       : '動きの遅い天体による基調です')+'。'+
+     'グラフの縦線がその位置で、日々の増減はそこからの振れです。';
+  h+='山は <b class="up">'+md(hi.jd)+'（'+(hi.idx>0?'+':'')+hi.idx+'）</b>、'+
+     '底は <b class="dn">'+md(lo.jd)+'（'+(lo.idx>0?'+':'')+lo.idx+'）</b>。';
+  if(FDAYS.ev.length){
+    var es=[];
+    for(i=0;i<Math.min(4,FDAYS.ev.length);i++)
+      es.push(md(FDAYS.ev[i].jd)+' '+FDAYS.ev[i].txt);
+    h+='この間に '+es.join('、')+'。';
+  }
+  h+='</p><div class="fdays">';
+
+  for(i=0;i<L.length;i++){
+    var v=L[i].idx, t=jstParts(L[i].jd), w=Math.min(50,Math.abs(v)/2);
+    var col=v>=0?'#8FBF8A':'#C4653F';
+    var bar=(v>=0?'<span style="left:50%;width:'+w+'%;background:'+col+'"></span>'
+                 :'<span style="left:'+(50-w)+'%;width:'+w+'%;background:'+col+'"></span>')
+           +'<b style="left:'+(50+FDAYS.baseIdx/2)+'%"></b>';
+    h+='<div class="fday'+(i===0?' today':'')+(FOPEN===i?' open':'')+'" data-i="'+i+'" '+
+       'role="button" tabindex="0" aria-expanded="'+(FOPEN===i)+'">'+
+       '<div class="fd">'+t.M+'/'+p2(t.D)+'<em>'+WD[dowOf(L[i].jd)]+'</em></div>'+
+       '<div class="bar">'+bar+'</div>'+
+       '<div class="fv" style="color:'+col+'">'+(v>0?'+':'')+v+'</div></div>'+
+       '<div class="fdet">'+(FOPEN===i?fDetail(L[i]):'')+'</div>';
+  }
+  h+='</div>'+
+    '<p class="fnote">行をタップすると、その日の指数がどの天体のどの角度から来ているかを開きます。'+
+    '天体の位置はこのページ内で計算した実測値ですが、重みと符号は占星術で慣習的に使われる'+
+    '値を当てはめただけのものです。配置が人事に影響するという主張の裏づけはありません。'+
+    '太陽星座しか使わないので、あなたの太陽の実際の度数には±15°の幅があります'+
+    '（ここではサインの中央15°を仮定）。娯楽としてお読みください。</p>';
+  host.innerHTML=h;
+
+  var rows=host.querySelectorAll('.fday');
+  var toggle=function(el){
+    var n=parseInt(el.dataset.i,10);
+    FOPEN=(FOPEN===n)?-1:n;
+    renderFortune();
+  };
+  for(i=0;i<rows.length;i++){
+    rows[i].onclick=function(){toggle(this);};
+    rows[i].onkeydown=function(e){
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle(this);}};
+  }
+  var gt=host.querySelector('[data-goto]');
+  if(gt)gt.onclick=function(e){
+    e.stopPropagation();
+    var target=parseFloat(this.dataset.goto)+0.5;
+    if(target<JD1||target>JD2){applySpan(spanSel);rebuild();}
+    jd=Math.min(JD2,Math.max(JD1,target));
+    syncTime();updateTable();draw();
+    document.getElementById('stage').scrollIntoView({block:'center'});
+  };
+}
+
+function renderSignGrid(){
+  var g=document.getElementById('signGrid'),h='',i;
+  for(i=0;i<12;i++)
+    h+='<button data-s="'+i+'" aria-pressed="'+(FSIGN===i)+'">'+
+       '<i>'+SIGNS[i][1]+'</i>'+SIGNS[i][0]+'</button>';
+  g.innerHTML=h;
+  var bs=g.querySelectorAll('button');
+  for(i=0;i<bs.length;i++)bs[i].onclick=function(){
+    var n=parseInt(this.dataset.s,10);
+    FSIGN=(FSIGN===n)?null:n;
+    try{
+      if(FSIGN===null)localStorage.removeItem('orrery.sign');
+      else localStorage.setItem('orrery.sign',String(FSIGN));
+    }catch(x){}
+    FOPEN=-1;renderSignGrid();buildFortune();renderFortune();
+  };
 }
 
 /* ============ 起動 ============ */
 window.addEventListener('resize',function(){resize();draw();});
 resize();syncZoom();applySpan(0);
-requestAnimationFrame(loop);
+
+try{
+  var sv=localStorage.getItem('orrery.sign');
+  if(sv!==null&&/^\d+$/.test(sv)&&+sv<12)FSIGN=+sv;
+}catch(x){}
+renderSignGrid();buildFortune();renderFortune();
 rebuild();
+
+/* 日時はすべて日本標準時で出す。端末の時計がJSTでなければ先に断っておく */
+(function(){
+  var off=-new Date().getTimezoneOffset();
+  if(off===540)return;
+  var s=(off<0?'−':'+')+p2(Math.floor(Math.abs(off)/60))+':'+p2(Math.abs(off)%60);
+  var w=document.getElementById('tzwarn');
+  w.textContent='このページの日時はすべて日本標準時（UTC+09:00）です。'+
+    'お使いの端末は UTC'+s+' に設定されています。';
+  w.style.display='block';
+})();
 
 document.getElementById('foot').innerHTML=
  '<p><b>起動時に端末の時計を読みます</b>　開いた日を起点に期間を組み立てるので、'+
@@ -907,9 +1369,31 @@ document.getElementById('foot').innerHTML=
  '6点への直線あてはめで補正はできますが、実際より高精度に見せてしまうので入れていません。</p>'+
  '<p><b>座標系</b>　黄道十二宮はトロピカル方式（春分点を牡羊座0°）。'+
  '歳差により実際の星座とは約24°ずれます。金色の太い線が春分点です。</p>'+
+ '<p><b>運勢の指数の作り方</b>　選んだ太陽星座の中央（15°）を基準点として、'+
+ '10天体それぞれについて基準点との角度差を測り、0/60/90/120/180°のどれかに'+
+ 'オーブ内で当てはまれば寄与を足します。正確な角度で最大、オーブの縁でゼロになるよう'+
+ 'cosで減衰させ、合計をtanhで±100に収めています。天体ごとの重み、合のときの符号、'+
+ 'オーブの広さはすべて占星術の慣習から取った固定値です。'+
+ '月だけは1日で13°進むため、その日の4点を平均しています。'+
+ '各日の内訳はタップすれば全部見られます。</p>'+
+ '<p><b>ボイドタイム</b>　月が今いるサインを出るまでの間に、'+
+ '太陽・水星・金星・火星・木星・土星のどれとも0/60/90/120/180°を作らない区間です。'+
+ '開始はそのサインで最後に成立したアスペクトの瞬間、終了はサイン移動の瞬間。'+
+ '外惑星は数えていません（伝統的な定義に合わせています）。'+
+ '対象期間が4週・3ヶ月のときだけ計算します。</p>'+
+ '<p><b>シャドウ期間</b>　逆行で戻る範囲を、その前後に順行で通過する期間です。'+
+ '逆行の折り返し点の黄経を、逆行開始前と順行復帰後にそれぞれ二分法で探しています。'+
+ '慣習的に言及されるのが水星・金星・火星なので、その3つに限りました。'+
+ '対象期間の端で切れないよう、走査は前後に余裕を取っています。</p>'+
+ '<p><b>アスペクトの検出</b>　離角は0°から360°を一周するので、'+
+ 'セクスタイル・スクエア・トラインは±の両方向で起こります。'+
+ '両方を検出しています。</p>'+
+ '<p><b>時刻</b>　表示はすべて日本標準時（UTC+09:00）固定です。'+
+ '端末の時計が別の地域に設定されている場合は、ページ上部に断りを出します。</p>'+
  '<p><b>この道具が示すこと・示さないこと</b>　天体の位置を計算して表示する道具です。'+
  '逆行やアスペクトが人事に影響するという主張を裏づけるものではありません。'+
- '食の可視地域は計算していません。</p>';
+ '運勢の指数も、実測した位置に慣習的な重みを掛けて機械的に出した数字であって、'+
+ 'それ以上のものではありません。食の可視地域は計算していません。</p>';
 </script>
 </body>
 </html>
